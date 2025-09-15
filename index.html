@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Weather Detector</title>
+  <style>
+    :root{font-family:system-ui,Segoe UI,Roboto,Arial;}
+    body{display:flex;min-height:100vh;align-items:center;justify-content:center;background:linear-gradient(180deg,#f6f8fa,#e9eef7);margin:0;padding:20px}
+    .container{width:760px;max-width:95%;background:white;padding:20px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.08)}
+    h1{margin:0 0 12px}
+    .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .controls button{padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#f7f7f7;cursor:pointer}
+    .manual{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .manual input{padding:6px 8px;border-radius:6px;border:1px solid #ddd;width:120px}
+    .card{margin-top:18px;padding:12px;border-radius:10px;background:#fcfcff;border:1px solid #f0f3ff}
+    .hidden{display:none}
+    .error{color:#b00020;margin-top:12px}
+    #details{list-style:none;padding-left:0}
+    #details li{padding:6px 0;border-bottom:1px dashed #eee}
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Weather Detector</h1>
+
+    <div class="controls">
+      <button id="btnGeo">Use My Location</button>
+      <div class="manual">
+        <label>Latitude: <input id="lat" placeholder="eg. 28.6139"></label>
+        <label>Longitude: <input id="lon" placeholder="eg. 77.2090"></label>
+        <button id="btnFetch">Get Weather</button>
+      </div>
+    </div>
+
+    <section id="result" class="card hidden">
+      <h2 id="place"></h2>
+      <div id="summary"></div>
+      <ul id="details"></ul>
+    </section>
+
+    <div id="error" class="error hidden"></div>
+  </main>
+
+  <script>
+    const API_KEY = "YOUR_API_KEY_HERE"; // <-- put your key here
+
+    const btnGeo = document.getElementById('btnGeo');
+    const btnFetch = document.getElementById('btnFetch');
+    const latInput = document.getElementById('lat');
+    const lonInput = document.getElementById('lon');
+    const result = document.getElementById('result');
+    const errorBox = document.getElementById('error');
+
+    async function fetchWeather(lat, lon) {
+      clearUI();
+      showLoading(true);
+      try {
+        const url = `https://api.openweathermap.org/data/2.5/weather?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&appid=${API_KEY}&units=metric`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`Status ${resp.status}`);
+        const data = await resp.json();
+        renderWeather(data);
+      } catch (err) {
+        showError(err.message || 'Failed to fetch weather');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function clearUI(){
+      errorBox.classList.add('hidden');
+      result.classList.add('hidden');
+    }
+
+    function showLoading(isLoading){
+      btnGeo.disabled = isLoading;
+      btnFetch.disabled = isLoading;
+      btnGeo.textContent = isLoading ? 'Loading...' : 'Use My Location';
+      btnFetch.textContent = isLoading ? 'Loading...' : 'Get Weather';
+    }
+
+    function showError(msg){
+      errorBox.textContent = msg;
+      errorBox.classList.remove('hidden');
+    }
+
+    function renderWeather(d) {
+      result.classList.remove('hidden');
+      const place = document.getElementById('place');
+      const summary = document.getElementById('summary');
+      const details = document.getElementById('details');
+      place.textContent = d.name ? `${d.name} (${d.coord.lat}, ${d.coord.lon})` : `${d.coord.lat}, ${d.coord.lon}`;
+
+      const w = d.weather && d.weather[0];
+      summary.innerHTML = w ? `${w.main} — ${w.description}` : 'No weather summary';
+
+      details.innerHTML = '';
+      const items = [
+        ['Temperature', d.main?.temp != null ? `${d.main.temp} °C` : '—'],
+        ['Feels like', d.main?.feels_like != null ? `${d.main.feels_like} °C` : '—'],
+        ['Humidity', d.main?.humidity != null ? `${d.main.humidity} %` : '—'],
+        ['Wind speed', d.wind?.speed != null ? `${d.wind.speed} m/s` : '—'],
+        ['Clouds', d.clouds?.all != null ? `${d.clouds.all} %` : '—']
+      ];
+
+      for (const [k,v] of items) {
+        const li = document.createElement('li');
+        li.textContent = `${k}: ${v}`;
+        details.appendChild(li);
+      }
+    }
+
+    btnFetch.addEventListener('click', () => {
+      const lat = latInput.value.trim();
+      const lon = lonInput.value.trim();
+      if (!lat || !lon) return showError('Please provide both latitude and longitude');
+      fetchWeather(lat, lon);
+    });
+
+    btnGeo.addEventListener('click', () => {
+      if (!navigator.geolocation) return showError('Geolocation not supported by your browser');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude, longitude } = pos.coords;
+        latInput.value = latitude.toFixed(6);
+        lonInput.value = longitude.toFixed(6);
+        fetchWeather(latitude, longitude);
+      }, (err) => {
+        showError('Failed to get location: ' + err.message);
+      }, { enableHighAccuracy: false, timeout: 8000 });
+    });
+
+    lonInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') btnFetch.click();
+    });
+  </script>
+</body>
+</html>
